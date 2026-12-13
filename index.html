@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulasi 3D Smart Irrigation</title>
+</head>
+<body>
+<canvas id="view" aria-label="Tampilan 3D maket Smart Irrigation"></canvas>
+
+<header class="bar">
+  <h1>Simulasi 3D Smart Irrigation</h1>
+</header>
+
+<details class="panel left" id="list-panel" open>
+  <summary>Komponen</summary>
+  <p class="hint">Seret untuk memutar, scroll untuk zoom, klik komponen untuk detail.</p>
+  <nav id="part-list" aria-label="Daftar komponen"></nav>
+</details>
+
+<details class="panel right" id="sim-panel" open>
+  <summary>Skenario uji</summary>
+  <div class="controls">
+    <button type="button" id="dry">Gelas tanah kering</button>
+    <button type="button" id="wet">Gelas tanah basah</button>
+    <button type="button" id="rain" aria-pressed="false">Semprot hujan</button>
+    <button type="button" id="torch" aria-pressed="false">Senter HP ke panel surya</button>
+    <label for="temp">Suhu udara: <output id="temp-out">28</output> °C</label>
+    <input type="range" id="temp" min="18" max="40" value="28">
+  </div>
+  <dl id="status"></dl>
+</details>
+
+<section id="info" class="info" hidden aria-live="polite">
+  <button type="button" class="close" aria-label="Tutup detail">×</button>
+  <p class="cat"></p>
+  <h2></h2>
+  <ul class="spec"></ul>
+  <ul class="notes"></ul>
+</section>
+
+<div id="tip" class="tip" hidden></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
