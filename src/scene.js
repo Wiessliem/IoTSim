@@ -377,7 +377,10 @@ export function buildScene(scene) {
   jump([-2.6, 0.95, -4.6], [-1.0, 0.95, -4.4], ['green', 'blue'], 0.5);
   jump([0.3, 3.0, 3.6], [3.4, 0.4, 1.4], ['red', 'black'], 0.6);
   jump([5.8, 0.4, 1.4], [-0.5, 1.0, -0.4], ['red', 'black']);
-  jump([6.8, 1.2, -3.2], [7.6, 0.4, -0.6], ['red', 'black'], 0.5);
+  // Dioda paralel terbalik pada pompa: katoda (sisi gelang) ke NO relay = pompa +, anoda ke GND = pompa -.
+  jump([6.8, 1.3, -2.7], [8.5, 0.35, -0.6], ['red'], 0.5);
+  jump([0.3, 0.95, 0.15], [6.3, 0.35, -0.6], ['black'], 0.6);
+  for (const x of [6.3, 8.5]) mb.add(mesh(new THREE.SphereGeometry(0.09, 10, 8), MAT.metal, x, 0.35, -0.6));
 
   // ---------- Kabel luar kotak MCU ----------
   scene.updateMatrixWorld(true);
