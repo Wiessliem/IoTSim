@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import * as P from './parts.js';
+import { buildWiring } from './wiring.js';
 
 const { box, cyl, mesh, std, MAT, canvasTex } = P;
 
@@ -19,16 +20,6 @@ function noiseTex(w, h, base, dots, n, size) {
 function tube(points, r, mat, seg = 64) {
   const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)), false, 'centripetal');
   return mesh(new THREE.TubeGeometry(curve, seg, r, 8), mat);
-}
-
-// Kabel jumper sejajar: offset diagonal kecil memisahkan tiap kabel di jalur arah x maupun z.
-function bundle(points, colors, r = 0.07) {
-  const g = new THREE.Group();
-  colors.forEach((c, k) => {
-    const d = (k - (colors.length - 1) / 2) * 0.17;
-    g.add(tube(points.map(([x, y, z]) => [x + d, y, z + d]), r, MAT.wire[c], 96));
-  });
-  return g;
 }
 
 function sign(text, w = 6, h = 2) {
@@ -306,7 +297,6 @@ export function buildScene(scene) {
   const wSign = sign('Weather Station', 6, 2);
   wSign.position.set(13, 6, -16.55);
   add(wSign);
-  add(bundle([[11.6, 13.3, -16.4], [11.8, 12, -16.2], [12.6, 10.4, -16.3]], ['red', 'black'], 0.05));
 
   // ---------- Panel surya ----------
   add(cyl(0.4, 16, MAT.metal, 25, 8, -16, 12));
@@ -344,16 +334,19 @@ export function buildScene(scene) {
   const shell = P.clearBox(18, 6, 12);
   mb.add(shell);
   tag('mcubox', shell);
+  // Breadboard: ESP32 di baris b & j (hanya baris a yang bebas di sisi atas), BSS138 kolom 22-27
+  // mengangkangi parit di baris d & g, resistor berdiri kolom 29-30, elco di rel atas.
   const bb = P.breadboard();
   bb.position.set(-3.6, 0.1, -2.4);
   const esp = P.esp32();
-  esp.position.set(-4.6, 0.95, -2.4);
+  esp.position.set(-1.651, 0.85, 0.127);
   const lvl = P.bss138();
-  lvl.position.set(-1.2, 1.2, -2.4);
+  lvl.position.set(2.286, 1.1, 0);
   const res = P.resistor220();
-  res.position.set(-1.2, 1.05, -4.55);
+  res.position.copy(P.BB.hole(29, 'c'));
   const elco = P.elco470();
-  elco.position.set(-0.3, 0.95, -0.4);
+  elco.position.set(-2.54, 0.85, -2.175);
+  bb.add(esp, lvl, res, elco);
   const rel = P.relay();
   rel.position.set(4.8, 0.1, -3.2);
   const dio = P.diode1n4007();
@@ -362,7 +355,7 @@ export function buildScene(scene) {
   chg.position.set(4.6, 0.1, 1.4);
   const bat = P.battery18650();
   bat.position.set(-3.4, 0.1, 3.6);
-  mb.add(bb, esp, lvl, res, elco, rel, dio, chg, bat);
+  mb.add(bb, rel, dio, chg, bat);
   tag('esp32', esp);
   tag('bss138', lvl);
   tag('led', led, res);
@@ -372,29 +365,8 @@ export function buildScene(scene) {
   tag('j5019', chg);
   tag('battery', bat);
 
-  const jump = (a, b, c, h = 1.2) => mb.add(bundle([a, [(a[0] + b[0]) / 2, Math.max(a[1], b[1]) + h, (a[2] + b[2]) / 2], b], c, 0.05));
-  jump([-3.2, 0.95, -0.25], [2.4, 0.5, -3.2], ['yellow', 'red', 'black'], 0.8);
-  jump([-2.6, 0.95, -4.6], [-1.0, 0.95, -4.4], ['green', 'blue'], 0.5);
-  jump([0.3, 3.0, 3.6], [3.4, 0.4, 1.4], ['red', 'black'], 0.6);
-  jump([5.8, 0.4, 1.4], [-0.5, 1.0, -0.4], ['red', 'black']);
-  // Dioda paralel terbalik pada pompa: katoda (sisi gelang) ke NO relay = pompa +, anoda ke GND = pompa -.
-  jump([6.8, 1.3, -2.7], [8.5, 0.35, -0.6], ['red'], 0.5);
-  jump([0.3, 0.95, 0.15], [6.3, 0.35, -0.6], ['black'], 0.6);
-  for (const x of [6.3, 8.5]) mb.add(mesh(new THREE.SphereGeometry(0.09, 10, 8), MAT.metal, x, 0.35, -0.6));
-
-  // ---------- Kabel luar kotak MCU ----------
   scene.updateMatrixWorld(true);
-  const B = (x, y, z) => mb.localToWorld(new THREE.Vector3(x, y, z)).toArray();
-  const CU = (x, y, z) => cu.localToWorld(new THREE.Vector3(x, y, z)).toArray();
-  const wires = new THREE.Group();
-  wires.add(bundle([B(-0.6, 0.95, -4.7), B(-0.6, 2.5, -5.7), B(-0.6, 0.3, -6.8), CU(-3, 0.3, 6), CU(-3, 1.5, 4.4)], ['red', 'black', 'blue', 'green']));
-  wires.add(bundle([B(-6, 0.95, -0.2), B(-8.6, 2.5, 0.6), B(-9.6, 0.3, 1.2), [12, 0.3, 20.3], [-13.6, 0.3, 20.3], [-14.6, 1.7, 18.4], [-15, 6.4, 17.2], [-15, 5.95, 16.25]], ['red', 'black', 'yellow']));
-  const corridor = [B(-6.5, 0.95, -4.7), B(-6.5, 2.5, -5.7), B(-6.5, 0.3, -6.8), [14.5, 0.3, 6], [14.5, 0.3, -12.6]];
-  wires.add(bundle([...corridor, [3, 0.3, -13.2], [2.4, 0.3, -15.4], [2.4, 8.4, -15.4], [2.0, 9.0, -15.6]], ['red', 'black', 'yellow']));
-  wires.add(bundle([...corridor, [12.6, 0.3, -13.4], [13.2, 0.3, -16.4], [13.4, 8.6, -16.4], [11.6, 9.7, -16.2]], ['red', 'black', 'orange', 'white']));
-  wires.add(bundle([...corridor, [1.2, 0.3, -13.2], [-0.2, 0.3, -12.7], [-0.2, 15, -12.7], [-0.4, 22.5, -16.4], [TX + 1, TOP + 5.8, TZ], [TX - 1.9, TOP + 3.9, TZ]], ['red', 'black']));
-  wires.add(bundle([B(8.6, 1.5, -1.6), B(9.4, 4.5, -1), B(10.2, 0.3, -1), [28.5, 0.3, 4], [28.5, 0.3, -15.2], [25.6, 0.3, -15.6], [25.6, 15.6, -15.6], [25, 16.1, -16.8]], ['red', 'black']));
-  add(wires);
+  buildWiring(scene, { bb, box: mb, rel, chg, bat, cu, dht, lm, rainB, soil, solar, pump: pumpObj, TX, TZ, TOP });
 
   // ---------- Hujan & senter ----------
   const N = 1400;

@@ -261,7 +261,7 @@ export function rainBoard() {
       else c.fillRect(50, y, w - 70, 8);
     }
   }));
-  for (const z of [-0.13, 0.13]) g.add(box(0.064, 0.064, 0.064, MAT.gold, -2.5, 0.2, z));
+  g.add(at(pinHeader(2), -2.45, 0.16, 0, Math.PI / 2));
   return g;
 }
 
@@ -271,7 +271,7 @@ export function lm393() {
   g.add(pcb(3.2, 1.4, 0x1f4f9a, (c, w, h) => {
     txt(c, 'PWR', 130, 22, 11);
     txt(c, 'DO', 200, 22, 11);
-    txt(c, 'VCC GND DO AO', 6, h - 14, 10);
+    ['VCC', 'GND', 'DO', 'AO'].forEach((t, k) => txt(c, t, 30, (0.7 - (k - 1.5) * 0.254) * 100, 9));
   }));
   const pot = box(0.95, 0.65, 0.95, MAT.potBlue, 0.6, 0.48, 0.05);
   g.add(pot, box(0.5, 0.05, 0.08, MAT.white, 0.6, 0.82, 0.05), box(0.08, 0.05, 0.5, MAT.white, 0.6, 0.82, 0.05));
@@ -315,10 +315,9 @@ export function relay() {
   // Relay 1-channel 5 V optocoupler (relay Songle SRD-05VDC-SL-C).
   const g = new THREE.Group();
   g.add(pcb(5.0, 2.6, 0x1f4f9a, (c, w, h) => {
-    txt(c, 'DC+', 6, 70, 11);
-    txt(c, 'DC-', 6, 130, 11);
-    txt(c, 'IN', 6, 190, 11);
-    txt(c, 'NO COM NC', w - 6, h - 14, 10, '#ececec', 'right');
+    txt(c, 'DC+', 38, 104.6, 11);
+    txt(c, 'DC-', 38, 130, 11);
+    txt(c, 'IN', 38, 155.4, 11);
     txt(c, '1 Relay Module', 70, h - 16, 12);
   }));
   const top = std(0xffffff, {
@@ -337,6 +336,18 @@ export function relay() {
   const term = box(1.0, 1.0, 1.5, MAT.potBlue, 2.0, 0.66, 0);
   g.add(term);
   for (const z of [-0.5, 0, 0.5]) g.add(cyl(0.18, 0.06, MAT.metal, 2.0, 1.19, z, 14));
+  // Lubang kabel di sisi +x terminal, label NC (-z) COM NO (+z).
+  for (const z of [-0.5, 0, 0.5]) g.add(box(0.02, 0.32, 0.32, MAT.chip, 2.51, 0.45, z));
+  const lab = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.3), new THREE.MeshStandardMaterial({
+    map: canvasTex(150, 30, (c) => {
+      c.fillStyle = '#2a62c9';
+      c.fillRect(0, 0, 150, 30);
+      [['NO', 25], ['COM', 75], ['NC', 125]].forEach(([t, x]) => txt(c, t, x, 16, 13, '#f4f4f4', 'center'));
+    }),
+  }));
+  lab.position.set(2.511, 0.92, 0);
+  lab.rotation.y = Math.PI / 2;
+  g.add(lab);
   g.add(box(0.65, 0.35, 0.45, MAT.chip, -1.2, 0.34, -0.5));
   g.add(box(0.35, 0.3, 0.25, MAT.chip, -1.3, 0.31, 0.6));
   const pwr = at(smdLed(0xff2a2a), -1.75, 0.2, -0.95);
@@ -416,18 +427,12 @@ export function led5mm(color = 0x2f6bff) {
 }
 
 export function resistor220() {
-  // Resistor 220 ohm: merah-merah-cokelat-emas. Sumbu x.
+  // Resistor 220 ohm berdiri (merah-merah-cokelat-emas), kaki berjarak 2,54 mm ke arah +x.
   const g = new THREE.Group();
-  const lead = cyl(0.03, 1.8, MAT.metal, 0, 0, 0, 6);
-  lead.rotation.z = Math.PI / 2;
-  const body = cyl(0.11, 0.62, std(0xd9c39a), 0, 0, 0, 14);
-  body.rotation.z = Math.PI / 2;
-  g.add(lead, body);
-  [[0xc62828, -0.2], [0xc62828, -0.1], [0x6d4325, 0], [0xc9a54c, 0.2]].forEach(([c, x]) => {
-    const b = cyl(0.115, 0.05, std(c), x, 0, 0, 14);
-    b.rotation.z = Math.PI / 2;
-    g.add(b);
-  });
+  g.add(cyl(0.11, 0.62, std(0xd9c39a), 0, 0.55, 0, 14));
+  [[0xc62828, 0.75], [0xc62828, 0.65], [0x6d4325, 0.55], [0xc9a54c, 0.35]].forEach(([c, y]) => g.add(cyl(0.115, 0.05, std(c), 0, y, 0, 14)));
+  const lead = new THREE.CatmullRomCurve3([[0, -0.1, 0], [0, 1.0, 0], [0.127, 1.13, 0], [0.254, 1.0, 0], [0.254, -0.1, 0]].map((v) => new THREE.Vector3(...v)));
+  g.add(mesh(new THREE.TubeGeometry(lead, 40, 0.03, 6), MAT.metal));
   return g;
 }
 
@@ -444,14 +449,18 @@ export function potKnob() {
 }
 
 export function bss138() {
-  // Logic level shifter 4 kanal BSS138 (HV 5 V / LV 3,3 V).
+  // Level shifter 4 kanal BSS138. Baris pin berjarak 12,7 mm: HV di -z, LV di +z.
   const g = new THREE.Group();
-  g.add(pcb(1.6, 1.4, 0x1f4f9a, (c, w, h) => {
-    txt(c, 'HV', w / 2, 32, 12, '#ececec', 'center');
-    txt(c, 'LV', w / 2, h - 32, 12, '#ececec', 'center');
+  const names = ['1', '2', '', 'G', '3', '4'];
+  g.add(pcb(1.6, 1.5, 0x1f4f9a, (c, w, h) => {
+    names.forEach((n, k) => {
+      const x = w / 2 + (k - 2.5) * 25.4;
+      txt(c, n === 'G' ? 'G' : 'HV' + n, x, 32, 8, '#ececec', 'center');
+      txt(c, n === 'G' ? 'G' : 'LV' + n, x, h - 32, 8, '#ececec', 'center');
+    });
   }));
   for (let i = 0; i < 4; i++) g.add(box(0.22, 0.08, 0.26, MAT.chip, -0.54 + i * 0.36, 0.2, 0));
-  for (const z of [-0.58, 0.58]) g.add(at(pinHeader(6, true), 0, -0.25, z));
+  for (const z of [-0.635, 0.635]) g.add(at(pinHeader(6, true), 0, -0.25, z));
   return g;
 }
 
@@ -496,6 +505,9 @@ export function j5019() {
     txt(c, 'OUT-', w - 50, 150, 11);
     c.fillStyle = '#c9a54c';
     for (const y of [34, 70, 112, 150]) c.fillRect(w - 12, y - 8, 10, 16);
+    for (const y of [18, 162]) c.fillRect(14, y - 6, 12, 12);
+    txt(c, 'IN+', 32, 18, 10);
+    txt(c, 'IN-', 32, 162, 10);
   }));
   g.add(mesh(new RoundedBoxGeometry(0.75, 0.32, 0.9, 2, 0.12), MAT.metal, -1.35, 0.32, 0));
   g.add(box(0.5, 0.12, 0.4, MAT.chip, -0.55, 0.22, 0.35));
@@ -573,35 +585,53 @@ export function elco470() {
     }),
   });
   g.add(mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.3, 24), [sleeve, topMat, MAT.chip], 0, 0.65 + 0.2, 0));
-  for (const x of [-0.17, 0.17]) g.add(cyl(0.03, 0.5, MAT.metal, x, 0, 0, 6));
+  sleeve.map.wrapS = THREE.RepeatWrapping;
+  sleeve.map.offset.x = 0.088;
+  // Kaki + di -z, kaki - (sisi garis) di +z.
+  for (const z of [-0.125, 0.125]) g.add(cyl(0.03, 0.5, MAT.metal, 0, 0, z, 6));
   return g;
 }
 
 export function breadboard() {
-  // Breadboard half-size 400 titik.
+  // Breadboard half-size 400 titik. Origin di dasar, permukaan atas y = 0,85.
   const top = std(0xffffff, {
     roughness: 0.6,
     map: canvasTex(830, 550, (c, w, h) => {
+      const X = (x) => w / 2 + x * 100, Z = (z) => h / 2 + z * 100;
       c.fillStyle = '#f1efe8';
       c.fillRect(0, 0, w, h);
       c.fillStyle = '#d8d4c8';
-      c.fillRect(0, h / 2 - 12, w, 24);
+      c.fillRect(0, Z(-0.2), w, 40);
       c.fillStyle = '#3a3a3a';
-      for (let i = 0; i < 30; i++) for (let r = 0; r < 10; r++) {
-        const y = 95 + r * 25.4 + (r >= 5 ? 50 : 0) - 10;
-        c.fillRect(30 + i * 25.4, y, 9, 9);
+      for (let col = 1; col <= 30; col++) for (const r of Object.keys(ROWZ)) {
+        const p = BB.hole(col, r);
+        c.fillRect(X(p.x) - 4.5, Z(p.z) - 4.5, 9, 9);
       }
-      for (const [y, col] of [[18, '#c62828'], [72, '#2459c4'], [h - 72, '#c62828'], [h - 18, '#2459c4']]) {
+      for (const rail of Object.keys(RAILZ)) for (let sl = 0; sl <= 28; sl++) {
+        if (sl % 6 === 5) continue;
+        const p = BB.rail(sl, rail);
+        c.fillRect(X(p.x) - 4.5, Z(p.z) - 4.5, 9, 9);
+      }
+      for (const [z, col] of [[-2.47, '#c62828'], [-1.88, '#2459c4'], [1.88, '#2459c4'], [2.47, '#c62828']]) {
         c.fillStyle = col;
-        c.fillRect(30, y, w - 60, 3);
+        c.fillRect(X(-3.7), Z(z) - 1.5, 740, 3);
       }
-      c.fillStyle = '#3a3a3a';
-      for (const y of [32, 52, h - 58, h - 38]) for (let i = 0; i < 25; i++) c.fillRect(50 + i * 30, y, 9, 9);
+      'abcdefghij'.split('').forEach((r) => txt(c, r, X(-3.95), Z(ROWZ[r]), 11, '#777', 'center'));
     }),
   });
   const side = std(0xf1efe8, { roughness: 0.6 });
-  return mesh(new THREE.BoxGeometry(8.3, 0.85, 5.5), [side, side, top, side, side, side], 0, 0.425, 0);
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.BoxGeometry(8.3, 0.85, 5.5), [side, side, top, side, side, side], 0, 0.425, 0));
+  return g;
 }
+
+const ROWZ = { a: -1.397, b: -1.143, c: -0.889, d: -0.635, e: -0.381, f: 0.381, g: 0.635, h: 0.889, i: 1.143, j: 1.397 };
+const RAILZ = { 'top+': -2.3, 'top-': -2.05, 'bot-': 2.05, 'bot+': 2.3 };
+// Titik lubang breadboard (lokal): kolom 1..30, baris a..j, slot rel 0..28 (kelipatan 6 dikurangi 1 = celah).
+export const BB = {
+  hole: (col, row) => new THREE.Vector3((col - 15.5) * 0.254, 0.85, ROWZ[row]),
+  rail: (slot, rail) => new THREE.Vector3((slot - 14) * 0.254, 0.85, RAILZ[rail]),
+};
 
 // ---------- Maket DIY ----------
 
