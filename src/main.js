@@ -4,6 +4,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildScene } from './scene.js';
 import { PART_INFO, setLed } from './parts.js';
 import { wateringSeconds } from './fuzzy.js';
+import mqtt from 'mqtt';
+import { BROKER_URL, topicFor, isDeviceId, encode, decode } from './telemetry.js';
 import './style.css';
 
 const $ = (s) => document.querySelector(s);
@@ -137,7 +139,7 @@ canvas.addEventListener('pointermove', (e) => (hoverEv = e.pointerType === 'mous
 canvas.addEventListener('pointerleave', () => (hoverEv = null, (tip.hidden = true)));
 
 // ---------- Skenario & simulasi ----------
-const S = { moisture: 45, temp: 28, raining: false, torch: false, pumpLeft: 0, decision: 0, evalIn: 1 };
+const S = { moisture: 45, temp: 28, raining: false, torch: false, wifi: true, pumpLeft: 0, decision: 0, evalIn: 1 };
 const toggle = (btn, key, after) => ($(btn).onclick = (e) => {
   S[key] = !S[key];
   e.currentTarget.setAttribute('aria-pressed', String(S[key]));
@@ -148,6 +150,77 @@ $('#wet').onclick = () => ((S.moisture = 88), (S.evalIn = 0));
 toggle('#rain', 'raining', () => (S.evalIn = 0));
 toggle('#torch', 'torch', W.setTorch);
 $('#temp').oninput = (e) => ($('#temp-out').textContent = S.temp = +e.target.value);
+
+// ---------- Wi-Fi ESP32 + dashboard MQTT ----------
+// ESP32 dan dashboard memakai koneksi terpisah, seperti alat di kebun dan HP pengelola.
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+const ownId = isDeviceId(store.get('iotsim-id')) ? store.get('iotsim-id') : [...crypto.getRandomValues(new Uint8Array(4))].map((b) => b.toString(16).padStart(2, '0')).join('');
+store.set('iotsim-id', ownId);
+const asked = new URLSearchParams(location.search).get('pantau');
+const watchId = isDeviceId(asked) ? asked : ownId;
+// Dibuka dari link pantau: dashboard yang dicari, jadi panelnya dibuka meski di layar ponsel.
+if (watchId !== ownId) $('#sim-panel').open = true;
+const shareUrl = new URL(location.href);
+shareUrl.search = `?pantau=${ownId}`;
+shareUrl.hash = '';
+$('#share').value = shareUrl.href;
+$('#copy').onclick = () => {
+  $('#share').select();
+  navigator.clipboard?.writeText(shareUrl.href).then(() => ($('#copy').textContent = 'Link tersalin'));
+};
+
+const net = { esp: 'Mati', dash: 'Menghubungkan', data: null };
+const mqttOpts = { reconnectPeriod: 5000, connectTimeout: 10000 };
+const track = (c, key) => {
+  c.on('connect', () => (net[key] = 'Terhubung ke broker'));
+  c.on('reconnect', () => (net[key] = 'Menghubungkan ulang'));
+  c.on('offline', () => (net[key] = 'Terputus'));
+  c.on('error', (e) => (net[key] = `Gagal: ${e.message}`));
+};
+let esp = null;
+function setWifi(on) {
+  esp?.end(true);
+  esp = null;
+  net.esp = 'Mati';
+  if (!on) return;
+  esp = mqtt.connect(BROKER_URL, mqttOpts);
+  track(esp, 'esp');
+}
+toggle('#wifi', 'wifi', setWifi);
+setWifi(S.wifi);
+// retain: dashboard yang baru dibuka langsung menerima data terakhir.
+setInterval(() => esp?.connected && esp.publish(topicFor(ownId), encode(S), { retain: true }), 2000);
+
+const dash = mqtt.connect(BROKER_URL, mqttOpts);
+track(dash, 'dash');
+dash.on('connect', () => dash.subscribe(topicFor(watchId)));
+dash.on('message', (_topic, payload) => {
+  const d = decode(payload.toString());
+  if (d) net.data = d;
+});
+
+const dashRows = Object.fromEntries(['Koneksi dashboard', 'Perangkat dipantau', 'Kelembapan tanah', 'Suhu udara', 'Hujan', 'Keputusan fuzzy', 'Pompa', 'Data terakhir'].map((k) => {
+  const dt = Object.assign(document.createElement('dt'), { textContent: k });
+  const dd = document.createElement('dd');
+  $('#dash').append(dt, dd);
+  return [k, dd];
+}));
+function renderDash() {
+  const d = net.data;
+  const age = d && Math.max(0, Math.round((Date.now() - d.t) / 1000));
+  const rows = {
+    'Koneksi dashboard': net.dash,
+    'Perangkat dipantau': watchId === ownId ? `${watchId} (perangkat ini)` : watchId,
+    'Kelembapan tanah': d ? `${d.tanah}%` : '-',
+    'Suhu udara': d ? `${d.suhu} °C` : '-',
+    'Hujan': d ? (d.hujan ? 'Terdeteksi' : 'Tidak') : '-',
+    'Keputusan fuzzy': d ? (d.hujan ? 'Dibatalkan (hujan)' : d.durasi ? `Siram ${d.durasi} detik` : 'Tidak menyiram') : '-',
+    'Pompa': d ? (d.pompa ? 'Menyala' : 'Mati') : '-',
+    // shortcut: umur data memakai jam perangkat pengirim, bisa meleset bila jam kedua perangkat berbeda.
+    'Data terakhir': !d ? 'Belum ada data' : age > 10 ? `${age} detik lalu, perangkat berhenti mengirim` : `${age} detik lalu`,
+  };
+  for (const [k, v] of Object.entries(rows)) if (dashRows[k].textContent !== v) dashRows[k].textContent = v;
+}
 
 function step(dt) {
   // Laju kering/basah hanya untuk visual maket, bukan data terukur.
@@ -190,9 +263,11 @@ function render(t, dt) {
     ['Pompa', on ? `Menyala, sisa ${(Math.ceil(S.pumpLeft * 10) / 10).toFixed(1).replace('.', ',')} s` : 'Mati'],
     ['Arus sistem', on ? 'Sekitar 375 mA (menyiram)' : 'Sekitar 105 mA (siaga)'],
     ['Panel surya', S.torch ? 'Indikator pengisian menyala' : 'Kurang dari 1 mA (cahaya ruangan)'],
+    ['Wi-Fi ESP32 (MQTT)', net.esp],
   ];
   const html = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
   if (html !== lastStatus) statusEl.innerHTML = lastStatus = html;
+  renderDash();
 }
 
 const timer = new THREE.Timer();

@@ -722,6 +722,7 @@ export const PART_INFO = {
       'Pilih ESP32 jika membutuhkan Wi-Fi atau TinyML.',
       'Menjalankan Zero-Order Sugeno Fuzzy Logic dalam C++ murni (sekitar 40 baris, tanpa pustaka eksternal).',
       'Matikan fitur Wi-Fi saat demo luring agar tidak reboot saat pompa menyala (brownout).',
+      'Wi-Fi bawaan mengirim telemetri MQTT lewat WebSocket aman (wss) ke broker publik untuk dashboard jarak jauh.',
     ],
   },
   soil: {

@@ -25,10 +25,19 @@
     <button type="button" id="wet">Gelas tanah basah</button>
     <button type="button" id="rain" aria-pressed="false">Semprot hujan</button>
     <button type="button" id="torch" aria-pressed="false">Senter HP ke panel surya</button>
+    <button type="button" id="wifi" aria-pressed="true">Wi-Fi ESP32 (kirim MQTT)</button>
     <label for="temp">Suhu udara: <output id="temp-out">28</output> °C</label>
     <input type="range" id="temp" min="18" max="40" value="28">
   </div>
   <dl id="status"></dl>
+  <section class="dash" aria-labelledby="dash-title">
+    <h2 id="dash-title">Dashboard jarak jauh</h2>
+    <p class="hint">Data di bawah diterima dari broker MQTT, bukan langsung dari simulasi.</p>
+    <dl id="dash"></dl>
+    <label for="share">Link pantau perangkat ini</label>
+    <input id="share" type="text" readonly>
+    <button type="button" id="copy">Salin link</button>
+  </section>
 </details>
 
 <section id="info" class="info" hidden aria-live="polite">

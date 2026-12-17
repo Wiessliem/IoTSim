@@ -9,6 +9,7 @@
     "test": "node --test src/*.test.js"
   },
   "dependencies": {
+    "mqtt": "5.17.0",
     "three": "0.187.0"
   },
   "devDependencies": {
