@@ -717,7 +717,7 @@ export const PART_INFO = {
   esp32: {
     name: 'ESP32 DevKit V1',
     cat: 'Mikrokontroler',
-    spec: ['Harga: Rp65.900 sampai Rp89.000', 'Wi-Fi dan dukungan TinyML'],
+    spec: ['Wi-Fi dan dukungan TinyML'],
     notes: [
       'Pilih ESP32 jika membutuhkan Wi-Fi atau TinyML.',
       'Menjalankan Zero-Order Sugeno Fuzzy Logic dalam C++ murni (sekitar 40 baris, tanpa pustaka eksternal).',
